@@ -1,0 +1,50 @@
+%% ========== STEP 1: SYSTEM PARAMETERS ========== %%
+% Define the modulation and system configuration %
+modOrder = 16;  % for 16-QAM
+bitsPerSymbol = log2(modOrder)  % modOrder = 2^bitsPerSymbol
+
+
+mpChan = [0.8; zeros(7,1); -0.5; zeros(7,1); 0.34];  % multipath channel
+SNR = 15   % dB, signal-to-noise ratio of AWGN
+
+numCarr = 8192
+numBits = numCarr*bitsPerSymbol
+
+%% ========== STEP 2: TRANSMITTER - BIT GENERATION & MODULATION ========== %%
+% Generate random data and apply QAM modulation %
+if exist("numBits","var")  % code runs after you complete Task 1
+    srcBits = randi([0,1],numBits,1);
+    qamModOut = qammod(srcBits,modOrder,"InputType","bit","UnitAveragePower",true);
+end
+
+%% ========== STEP 3: OFDM MODULATION ========== %5
+% Convert frequency domain symbols to time domain using IFFT %
+cycPrefLen = 32
+ofdmModOut = ofdmmod(qamModOut,numCarr,cycPrefLen)
+
+%% ========== STEP 4: CHANNEL - MULTIPATH & NOISE ========== %%
+% Simulate wireless channel effects %
+if exist("ofdmModOut","var")  % code runs after you complete Task 3
+    mpChanOut = filter(mpChan,1,ofdmModOut);
+    chanOut = awgn(mpChanOut,SNR,"measured");
+end
+
+%% ========== STEP 5: RECEIVER - OFDM DEMODULATION ========== %%
+% Convert time domain signal back to frequency domain %
+ofdmDemodOut = ofdmdemod(chanOut,numCarr,cycPrefLen)
+scatterplot(ofdmDemodOut)
+
+%% ========== STEP 6: CHANNEL ESTIMATION & EQUALIZATION ========== %%
+% Estimate channel and compensate for distortion %
+mpChanFreq = fftshift(fft(mpChan,numCarr));
+eqOut = ofdmDemodOut ./ mpChanFreq
+scatterplot(eqOut)
+
+
+%% ========== STEP 7: DEMODULATION & BER CALCULATION ========== %%
+% Convert symbols back to bits and measure performance %
+if exist("eqOut","var")  % code runs after you complete Task 6
+    qamDemodOut = qamdemod(eqOut,modOrder,"OutputType","bit","UnitAveragePower",true);
+    numBitErrors = nnz(srcBits~=qamDemodOut)
+    BER = numBitErrors/numBits
+end
